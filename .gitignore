@@ -218,3 +218,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# CARE FLOW: local-only sensitive data, audio, databases and model artifacts
+Incoming/
+Data/
+Models/
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.webm
+*.part
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+.env.*
+!.env.example
