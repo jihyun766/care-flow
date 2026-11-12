@@ -10,5 +10,5 @@ Set-Location "$PSScriptRoot\.."
 $env:OLLAMA_NO_CLOUD = '1'
 $env:HF_HUB_OFFLINE = '1'
 $env:HF_HUB_DISABLE_TELEMETRY = '1'
-& '.\.venv\Scripts\python.exe' -m care_flow.main --root $DataRoot --stt-model $SttModel --llm-model $LlmModel
-exit $LASTEXITCODE
+& "D:\CARE_FLOW_ENV\.venv\Scripts\python.exe" -m care_flow.main --root $DataRoot --stt-model $SttModel --llm-model $LlmModel
+
