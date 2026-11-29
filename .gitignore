@@ -26,3 +26,28 @@ whisper-*/
 # 구글 드라이브·오피스 임시 파일
 desktop.ini
 ~$*
+
+# 개인정보: 그 밖의 녹음 형식 (휴대폰 녹음 앱마다 다름)
+*.aac
+*.ogg
+*.flac
+*.amr
+*.3gp
+*.wma
+*.webm
+*.part
+# 처리 결과 (상태·오류·제안 기록, 자동입력된 엑셀 사본)
+status.json
+error.json
+hints.json
+Excel/
+*자동입력*.xlsx
+*.saving.xlsx
+CARE_FLOW_DATA/
+
+# 외부 참고자료 (배포용 PDF/HWP — 로컬 보관)
+docs/참고자료/
+
+# Firebase CLI 로그·캐시
+*.log
+.firebase/

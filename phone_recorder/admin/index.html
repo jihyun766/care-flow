@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>케어플로 관리</title>
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-size='28' font-weight='700' fill='%23ffffff'%3ECF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --brand: #0f766e; --brand-hover: #00504a; --brand-tint: #e8f3f0; --on-brand-tint: #003733;
+    --bg: #f4f6f8; --card: #fff; --subtle: #eff1f3; --ink: #191c1e; --muted: #444749; --faint: #6b7076;
+    --outline: #c4c7c9; --line: #e0e3e5; --ok: #15803d; --ok-tint: #dcfce7; --err: #c62828; --err-tint: #fdecec;
+    --hi: #b5242f; --hi-tint: #ffedeb; --mid: #a16207; --mid-tint: #fef3c7; --lo: #475569; --lo-tint: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 15px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; border-radius: 10px; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+  [hidden] { display: none !important; }
+
+  .top { position: sticky; top: 0; z-index: 5; background: var(--brand); color: #fff;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 20px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: #fff; color: var(--brand);
+    display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+  .top h1 { margin: 0; font-size: 18px; flex: 1; min-width: 140px; }
+  .top button, .top a { background: rgba(255,255,255,.15); color: #fff; padding: 8px 14px; font-size: 14px;
+    font-weight: 600; text-decoration: none; border-radius: 10px; }
+  .top button:hover, .top a:hover { background: rgba(255,255,255,.24); }
+  .top .user { font-size: 13px; opacity: .88; }
+
+  .gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .gate-card { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 20px; padding: 32px 28px; text-align: center; display: grid; justify-items: center; gap: 14px; }
+  .gate-logo { width: 52px; height: 52px; border-radius: 14px; background: var(--brand); color: #fff;
+    display: grid; place-items: center; font-size: 22px; font-weight: 700; }
+  .gate-card h1 { margin: 0; font-size: 22px; }
+  .gate-card p { margin: 0; color: var(--muted); line-height: 1.55; font-size: 14px; }
+  .gate-err { width: 100%; background: var(--err-tint); color: var(--err); border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; font-weight: 600; }
+  .gate-btn { width: 100%; background: var(--brand); color: #fff; padding: 12px 18px; font-size: 15px; font-weight: 700; }
+  .gate-btn:hover { background: var(--brand-hover); }
+
+  .layout { display: grid; grid-template-columns: 290px 1fr; gap: 18px; padding: 18px; max-width: 1360px; margin: 0 auto; align-items: start; }
+  aside.card { position: sticky; top: 72px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; padding: 14px; }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 225px 1fr; gap: 12px; padding: 12px; }
+    aside.card { padding: 12px; }
+    main.card { padding: 16px; }
+  }
+  @media (max-width: 560px) {
+    .layout { grid-template-columns: 1fr; }
+    aside.card { position: static; max-height: none; }
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; min-width: 0; }
+
+  .filters { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filters button { background: var(--subtle); color: var(--muted); padding: 5px 10px; font-size: 12px; font-weight: 600; }
+  .filters button.on { background: var(--brand); color: #fff; }
+  .list { display: flex; flex-direction: column; gap: 14px; overflow: auto; flex: 1; min-height: 0; padding-right: 2px; }
+  .state-sec { display: flex; flex-direction: column; gap: 7px; }
+  .state-sec + .state-sec { border-top: 1px solid var(--line); padding-top: 12px; }
+  .state-hd { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 8px;
+    border-left: 4px solid var(--outline); font-size: 13px; font-weight: 700; }
+  .state-hd.s0 { border-left-color: #d97706; background: var(--mid-tint); color: var(--mid); }
+  .state-hd.s1 { border-left-color: #2563eb; background: #dbeafe; color: #1d4ed8; }
+  .state-hd.s2 { border-left-color: var(--ok); background: var(--ok-tint); color: var(--ok); }
+  .state-hd span { font-size: 12px; font-weight: 600; opacity: .85; }
+  .state-empty { font-size: 12px; color: var(--faint); padding: 4px 8px; }
+  .item { text-align: left; background: var(--card); border: 1px solid var(--line); border-left-width: 3px;
+    padding: 9px 10px; display: grid; gap: 3px; width: 100%; }
+  .item.s0 { border-left-color: #d97706; }
+  .item.s1 { border-left-color: #2563eb; }
+  .item.s2 { border-left-color: var(--ok); }
+  .item.on { border-color: var(--brand); border-left-width: 4px; background: var(--brand-tint); box-shadow: 0 0 0 1px var(--brand); }
+  .item b { font-size: 13.5px; }
+  .item .sub { color: var(--muted); font-size: 12px; font-weight: 600; }
+  .item small { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .badge.s0 { background: var(--mid-tint); color: var(--mid); }
+  .badge.s1 { background: #dbeafe; color: #1d4ed8; }
+  .badge.s2 { background: var(--ok-tint); color: var(--ok); }
+
+  .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .head h2 { margin: 0; font-size: 22px; }
+  .head .sp { flex: 1; }
+  .btn { padding: 10px 18px; font-weight: 700; }
+  .btn.save { background: var(--brand-tint); color: var(--on-brand-tint); }
+  .btn.ok { background: var(--brand); color: #fff; }
+  .note { color: var(--faint); font-size: 13px; margin: 0 0 16px; }
+
+  h3 { margin: 24px 0 10px; font-size: 16px; color: var(--brand); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+  label.f { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
+  input[type=text], input[type=date], select, textarea { width: 100%; border: 1px solid var(--outline);
+    border-radius: 10px; padding: 9px 12px; background: #fff; font-size: 15px; font-weight: 400; color: var(--ink); }
+  textarea { resize: vertical; min-height: 44px; line-height: 1.55; }
+  /* AI 제안: 빈 칸에 회색 이탤릭으로 보이고, Tab을 누르면 검정 글씨로 들어간다 */
+  textarea::placeholder { color: #8a9096; font-style: italic; opacity: 1; }
+  div.f { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
+  .lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tab { background: var(--subtle); color: var(--faint); font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 8px; }
+  .tab::before { content: '⇥ '; }
+  td .tab { margin-top: 4px; }
+  .legend { background: var(--subtle); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--faint); margin: 0 0 16px; }
+  .legend i { color: #8a9096; }
+  .approved-note { background: var(--ok-tint); color: var(--ok); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-wrap table { min-width: 720px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 13px; color: var(--muted); background: var(--subtle); padding: 8px; }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .need-rows { display: flex; flex-direction: column; gap: 10px; }
+  .need-row { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fafbfc; display: grid; gap: 10px; }
+  .need-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .need-top .dd-btn { width: auto; min-width: 135px; max-width: 240px; min-height: 36px; padding: 6px 26px 6px 10px; font-size: 13.5px; }
+  .need-top .pri button { padding: 6px 11px; font-size: 13px; }
+  .need-top select { width: auto; min-width: 120px; padding: 6px 10px; font-size: 13px; }
+  .need-top .sp { flex: 1; }
+  .need-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .need-cols { grid-template-columns: 1fr; } }
+  .need-col { display: grid; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
+  .dd-btn { width: 100%; min-height: 40px; border: 1px solid var(--outline); border-radius: 10px;
+    padding: 8px 26px 8px 10px; background: #fff; text-align: left; font-size: 14px; color: var(--ink);
+    position: relative; line-height: 1.35; }
+  .dd-btn.empty-val { color: var(--faint); }
+  .dd-btn::after { content: '▾'; position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 12px; }
+  .dd-menu { position: fixed; z-index: 30; min-width: 190px; max-height: 340px; overflow: auto;
+    background: #fff; border: 1px solid var(--outline); border-radius: 12px; padding: 6px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .14); display: flex; flex-direction: column; gap: 2px; }
+  .dd-opt { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    padding: 7px 10px; border-radius: 8px; background: #fff; font-size: 13.5px; color: var(--ink); }
+  .dd-opt:hover { background: var(--subtle); }
+  .dd-opt.on { background: var(--brand-tint); color: var(--on-brand-tint); font-weight: 600; }
+  .dd-opt::before { content: '☐'; font-size: 14px; color: var(--faint); }
+  .dd-opt.on::before { content: '☑'; color: var(--brand); }
+  .pri { display: inline-flex; border: 1px solid var(--outline); border-radius: 10px; overflow: hidden; }
+  .pri button { border-radius: 0; background: #fff; padding: 8px 14px; font-weight: 700; color: var(--faint); }
+  .pri button + button { border-left: 1px solid var(--outline); }
+  .pri button.on[data-v='상'] { background: var(--hi-tint); color: var(--hi); }
+  .pri button.on[data-v='중'] { background: var(--mid-tint); color: var(--mid); }
+  .pri button.on[data-v='하'] { background: var(--lo-tint); color: var(--lo); }
+  .del { background: none; color: var(--faint); font-size: 18px; padding: 6px 10px; }
+  .add { background: var(--subtle); color: var(--muted); padding: 8px 14px; font-weight: 600; margin-top: 10px; }
+  details { margin-top: 24px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--subtle); }
+  summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+  pre { white-space: pre-wrap; font-family: inherit; line-height: 1.6; margin: 12px 0 0; }
+  .empty { color: var(--faint); text-align: center; padding: 60px 0; display: grid; justify-items: center; gap: 14px; }
+  .spin { width: 32px; height: 32px; border-radius: 50%; border: 4px solid var(--brand-tint);
+    border-top-color: var(--brand); animation: spin .8s linear infinite; }
+  .spin.sm { width: 14px; height: 14px; border-width: 2px; display: inline-block; vertical-align: -2px; margin-right: 6px;
+    border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 12px 20px; border-radius: 12px;
+    font-weight: 600; display: none; z-index: 40; }
+  .toast.ok { display: block; background: var(--ok-tint); color: var(--ok); }
+  .toast.err { display: block; background: var(--err-tint); color: var(--err); }
+
+  .role-pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .role-pill.admin { background: #fff; color: var(--brand); }
+  .role-pill.worker { background: var(--mid-tint); color: var(--mid); }
+  .top button.switch-btn { background: #fff; color: var(--brand); font-weight: 700; }
+  .top button.switch-btn:hover { background: var(--brand-tint); }
+  .owner-filter { margin-bottom: 8px; }
+  .owner-filter select { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+  .owner-tag { font-size: 11.5px; color: var(--brand); font-weight: 600; }
+  .owner-tag.none { color: var(--faint); font-weight: 500; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 720px) { .grid3 { grid-template-columns: 1fr; } }
+  .worker-note { background: #eff6ff; color: #1d4ed8; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 35;
+    display: grid; place-items: center; padding: 16px; }
+  .modal { width: 100%; max-width: 620px; max-height: 85vh; overflow: auto; background: #fff;
+    border-radius: 18px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); }
+  .modal-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .modal-hd h2 { margin: 0; font-size: 19px; }
+  .modal-close { background: var(--subtle); color: var(--muted); padding: 6px 12px; font-weight: 700; }
+  .u-form { display: grid; grid-template-columns: 1.4fr 1fr .9fr auto; gap: 8px; align-items: center;
+    background: var(--subtle); padding: 10px; border-radius: 12px; }
+  @media (max-width: 600px) { .u-form { grid-template-columns: 1fr; } }
+  .u-form input, .u-form select { padding: 7px 10px; font-size: 13.5px; }
+  .u-list { display: grid; gap: 8px; }
+  .u-row { display: grid; grid-template-columns: 1.4fr .9fr .9fr .7fr auto; gap: 8px; align-items: center;
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  @media (max-width: 600px) { .u-row { grid-template-columns: 1fr; } }
+  .u-row small { color: var(--faint); font-size: 12px; word-break: break-all; }
+  .u-row input, .u-row select { padding: 6px 8px; font-size: 13px; }
+  .u-save { background: var(--brand); color: #fff; padding: 7px 12px; font-size: 13px; font-weight: 700; }
+
+  .rules-box { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: #f8fafc; font-size: 13px; }
+  .rules-box summary { cursor: pointer; font-weight: 700; color: var(--brand); }
+  .rules-box ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.65; color: var(--muted); }
+  .smart-tip { font-size: 12.5px; color: var(--faint); margin: -6px 0 10px; }
+  .bk-box { margin-top: 22px; border: 1px solid #b7dfd6; border-radius: 14px; padding: 14px 16px; background: #f4fbf9; display: grid; gap: 10px; }
+  .bk-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .bk-hd h3 { margin: 0; font-size: 15px; color: var(--brand); }
+  .bk-sub { font-size: 12px; color: var(--faint); }
+  .bk-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .bk-bar select { width: auto; min-width: 140px; padding: 6px 10px; font-size: 13px; }
+  .bk-bar input { flex: 1; min-width: 160px; padding: 6px 10px; font-size: 13px; }
+  .bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .bk-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 6px; align-content: start; }
+  .bk-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .bk-top b { font-size: 14px; color: var(--ink); line-height: 1.35; }
+  .bk-tl { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--brand-tint); color: var(--brand); white-space: nowrap; }
+  .bk-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .bk-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--subtle); color: var(--muted); font-weight: 600; }
+  .bk-desc { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+  .bk-meta { font-size: 11.5px; color: var(--faint); margin: 0; }
+  .bk-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .bk-acts button, .bk-acts a { font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 8px; text-decoration: none; }
+  .bk-acts .b1 { background: var(--brand-tint); color: var(--on-brand-tint); }
+  .bk-acts .b2 { background: #eff6ff; color: #1d4ed8; }
+  .bk-acts .b3 { background: var(--subtle); color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <div class="gate-logo">CF</div>
+    <h1>케어플로 관리</h1>
+    <p id="gateMsg">로그인 상태를 확인하는 중…</p>
+    <div class="spin" id="gateSpin"></div>
+    <div class="gate-err" id="gateErr" hidden></div>
+    <button class="gate-btn" id="loginBtn" hidden>Google 계정으로 로그인</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <div class="top">
+    <div class="logo">CF</div>
+    <h1 id="topTitle">케어플로</h1>
+    <button id="reload">새 초안 불러오기</button>
+    <button id="usersBtn" type="button" hidden>사용자 관리</button>
+    <a id="sheet" href="#" target="_blank" rel="noopener" hidden>스프레드시트 열기</a>
+    <button id="switchModeBtn" class="switch-btn" type="button" hidden>관리자 전환</button>
+    <span class="role-pill" id="rolePill"></span>
+    <span class="user" id="userEmail"></span>
+    <button id="logoutBtn" type="button">로그아웃</button>
+  </div>
+
+  <div class="layout">
+    <aside class="card">
+      <div class="owner-filter" id="ownerFilterWrap" hidden>
+        <select id="ownerFilter" aria-label="담당자 필터"></select>
+      </div>
+      <div class="filters" id="filters"></div>
+      <div class="list" id="list"><div class="empty"><div class="spin"></div>불러오는 중…</div></div>
+    </aside>
+    <main class="card" id="detail"><div class="empty">왼쪽에서 상담 기록을 고르세요.</div></main>
+  </div>
+</div>
+<div class="modal-bg" id="userModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="사용자 관리">
+    <div class="modal-hd">
+      <h2>사용자 관리 (관리자 · 사례관리자)</h2>
+      <button type="button" class="modal-close" id="closeUsersBtn">닫기</button>
+    </div>
+    <p class="note" style="margin:0">등록된 Google 계정만 이 페이지에 로그인할 수 있어요. <b>사례관리자</b>는 배정된 본인 담당 사례만 수정·저장하고, <b>관리자</b>는 전체 조회·담당자 배정·최종 승인을 할 수 있어요.</p>
+    <form class="u-form" id="addUserForm">
+      <input type="email" id="newUEmail" placeholder="구글 이메일 (예: worker@gmail.com)" required>
+      <input type="text" id="newUName" placeholder="이름 (예: 김복지)" required>
+      <select id="newURole"><option value="사례관리자">사례관리자</option><option value="관리자">관리자</option></select>
+      <button type="submit" class="u-save">추가</button>
+    </form>
+    <div class="u-list" id="userList"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+
+const API = 'https://script.google.com/macros/s/AKfycbyjwd-dYxUkJYDPNY7rgDq5sI54e8040_aUc_zwK8sfJlWnAhvyXr_DePqsl_mXk_Derg/exec';
+const app = initializeApp({
+  projectId: 'careflow-f8c4f',
+  appId: '1:127988102590:web:6445c39340fff635bbb5ef',
+  storageBucket: 'careflow-f8c4f.firebasestorage.app',
+  apiKey: 'AIzaSyD6WotDrhadTY120Xz-Wah0D5baSg59KQs',
+  authDomain: 'careflow-f8c4f.firebaseapp.com',
+  messagingSenderId: '127988102590',
+});
+const auth = getAuth(app);
+
+const $ = id => document.getElementById(id);
+const STATES = ['AI 초안', '검토중', '승인'], STEPS = ['예정', '진행', '완료', '보류'];
+const TIMELINES = ['', '즉시(3일 이내)', '1주 이내', '2주 이내', '1개월 이내', '3개월 이내', '지속 관리'];
+const NEED_AREAS = ['안전', '건강', '일상생활유지', '가족관계', '사회적 관계', '경제', '교육', '고용', '생활환경', '법률 및 권익보장', '보호자'];
+const FIELDS = [['주요상담내용', '주요 상담내용'], ['대상자진술', '대상자 진술'], ['관찰사항', '사회복지사 관찰', true],
+  ['위험징후', '위험징후', true], ['제공서비스', '제공 서비스', true], ['후속조치', '후속조치', true], ['추가확인', '추가 확인 필요사항']];
+let items = [], users = [], bokjiro = [], me = null, viewMode = 'worker', filter = '전체', ownerFilter = 'ALL', current = null, dirty = false, loadedUid = '';
+fetch('./bokjiro.json').then(r => r.ok ? r.json() : []).then(d => { bokjiro = Array.isArray(d) ? d : []; if (current) drawDetail(); }).catch(() => {});
+// hasAdmin: 실제 서버에서 확인된 관리자 권한 여부. isAdmin: 현재 화면이 관리자 모드인지 여부.
+const hasAdmin = () => me && me.role === '관리자';
+const isAdmin = () => hasAdmin() && viewMode === 'admin';
+
+async function run(action, payload) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('로그인이 필요해요.');
+  const idToken = await user.getIdToken();
+  // 문자열 본문(text/plain)으로 보내야 브라우저 사전 확인 요청 없이 Apps Script로 바로 간다.
+  const res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action, idToken }, payload || {})) });
+  const text = await res.text();
+  let out;
+  try { out = JSON.parse(text); } catch (e) { throw new Error('서버 응답을 읽지 못했어요. (HTTP ' + res.status + ')'); }
+  if (!out.ok) throw new Error(out.error || '요청을 처리하지 못했어요.');
+  return out.result;
+}
+
+// 화면 요소 만들기. 글자는 textContent로만 넣어 기록 내용이 코드로 실행되지 않게 한다.
+function el(tag, props, kids) {
+  const e = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => k === 'class' ? e.className = v : k in e ? e[k] = v : e.setAttribute(k, v));
+  (kids || []).forEach(k => e.append(k));
+  return e;
+}
+function toast(msg, kind) {
+  $('toast').textContent = msg; $('toast').className = 'toast ' + kind;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').className = 'toast'; }, 3000);
+}
+const badge = s => el('span', { class: 'badge s' + Math.max(0, STATES.indexOf(s)), textContent: s || 'AI 초안' });
+
+// 빈 칸의 AI 제안(placeholder)이 줄바꿈돼도 잘리지 않게 숨김 textarea로 높이를 잰다.
+const mirror = el('textarea', { 'aria-hidden': 'true', tabIndex: -1, rows: 1,
+  style: 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;min-height:0;overflow:hidden;resize:none' });
+function grow(t) {
+  t.style.height = 'auto';
+  let h = t.scrollHeight;
+  if (!t.value && t.placeholder && t.clientWidth > 0) {
+    if (!mirror.isConnected) document.body.append(mirror);
+    const cs = getComputedStyle(t);
+    mirror.style.width = cs.width;
+    mirror.style.font = cs.font;
+    mirror.style.lineHeight = cs.lineHeight;
+    mirror.style.padding = cs.padding;
+    mirror.style.border = cs.border;
+    mirror.style.boxSizing = cs.boxSizing;
+    mirror.style.fontStyle = 'italic';
+    mirror.style.height = '0px';
+    mirror.value = t.placeholder;
+    h = Math.max(h, mirror.scrollHeight);
+  }
+  t.style.height = h + 2 + 'px';
+}
+let growRaf = 0;
+const growAll = () => { cancelAnimationFrame(growRaf); growRaf = requestAnimationFrame(() => $('detail').querySelectorAll('textarea').forEach(grow)); };
+window.addEventListener('resize', growAll);
+if (document.fonts) document.fonts.ready.then(growAll);
+
+const touch = () => { dirty = true; };
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+const loading = text => el('div', { class: 'empty' }, [el('div', { class: 'spin' }), text || '불러오는 중…']);
+
+// ── 목록: 시트에 저장된 기록을 먼저 바로 보여 주고, 드라이브의 새 초안은 뒤에서 확인한다.
+function applyRoleUI() {
+  const admin = isAdmin();
+  const canSwitch = hasAdmin();
+  $('topTitle').textContent = admin ? '케어플로 관리' : '케어플로 사례관리';
+  $('rolePill').textContent = admin ? '관리자' : '사례관리자';
+  $('rolePill').className = 'role-pill ' + (admin ? 'admin' : 'worker');
+  $('userEmail').textContent = me ? (me.name && me.name !== me.email ? me.name + ' (' + me.email + ')' : me.email) : '';
+  $('switchModeBtn').hidden = !canSwitch;
+  $('switchModeBtn').textContent = admin ? '사례관리자 전환' : '관리자 전환';
+  $('usersBtn').hidden = !admin;
+  $('sheet').hidden = !admin;
+  $('ownerFilterWrap').hidden = !admin;
+  if (admin) {
+    const sel = $('ownerFilter');
+    const prev = ownerFilter;
+    sel.replaceChildren(
+      el('option', { value: 'ALL', textContent: '전체 담당자 (' + items.length + ')' }),
+      el('option', { value: 'NONE', textContent: '미배정 (' + items.filter(i => !i.owner).length + ')' }),
+      ...users.map(u => el('option', {
+        value: u.email,
+        textContent: (u.name || u.email) + ' · ' + u.role + ' (' + items.filter(i => i.owner === u.email).length + ')',
+      }))
+    );
+    sel.value = [...sel.options].some(o => o.value === prev) ? prev : 'ALL';
+    ownerFilter = sel.value;
+  } else {
+    ownerFilter = 'ALL';
+  }
+}
+async function load() {
+  try {
+    const r = await run('list');
+    me = r.me;
+    users = r.users || [];
+    items = r.items || [];
+    if (r.url) $('sheet').href = r.url;
+    $('gate').hidden = true;
+    $('app').hidden = false;
+    applyRoleUI();
+    drawList();
+    return true;
+  } catch (e) {
+    if (!me) {
+      loadedUid = '';
+      showGate('등록된 관리자 또는 사례관리자 Google 계정으로 로그인해 주세요.', e.message, '다른 계정으로 로그인');
+    } else {
+      toast('목록을 못 불러왔어요: ' + e.message, 'err');
+    }
+    return false;
+  }
+}
+async function checkNew() {
+  if (!me) return;
+  const b = $('reload');
+  b.disabled = true;
+  b.replaceChildren(el('span', { class: 'spin sm' }), '새 초안 확인 중…');
+  try {
+    const r = await run('import');
+    if (r.added || r.filled) {
+      await load();
+      toast([r.added && '새 초안 ' + r.added + '건', r.filled && 'AI 제안 ' + r.filled + '건'].filter(Boolean).join(', ') + '을 불러왔어요.', 'ok');
+      if (current && !dirty) open(current.rec['상담ID']);
+    }
+  } catch (e) { toast('새 초안을 확인하지 못했어요: ' + e.message, 'err'); }
+  b.disabled = false;
+  b.textContent = '새 초안 불러오기';
+}
+function drawList() {
+  const scoped = items.filter(i => {
+    if (isAdmin()) {
+      if (ownerFilter === 'ALL') return true;
+      if (ownerFilter === 'NONE') return !i.owner;
+      return i.owner === ownerFilter;
+    }
+    // 관리자가 사례관리자 화면으로 볼 때 본인 담당 + 미배정 사례를 보여 준다(실제 사례관리자는 서버가 본인 사례만 반환).
+    if (hasAdmin()) return !i.owner || i.owner === me.email;
+    return true;
+  });
+  $('filters').replaceChildren(...['전체', ...STATES].map(f => el('button', {
+    class: f === filter ? 'on' : '', textContent: f + ' ' + scoped.filter(i => f === '전체' || i.state === f).length,
+    onclick: () => { filter = f; drawList(); } })));
+  // 왼쪽 목록을 AI 초안 / 검토중 / 승인 상태별 색상 바로 분리해 보여 준다.
+  const targetStates = filter === '전체' ? STATES : [filter];
+  const sections = targetStates.map(st => {
+    const idx = Math.max(0, STATES.indexOf(st));
+    const list = scoped.filter(i => (i.state || 'AI 초안') === st);
+    const body = list.length ? list.map(i => {
+      const caseId = i.caseId || i.id.split('_C')[0] || '';
+      const shortId = caseId && i.id.startsWith(caseId + '_') ? i.id.slice(caseId.length + 1) : '';
+      return el('button', {
+        class: 'item s' + idx + (current && current.rec['상담ID'] === i.id ? ' on' : ''),
+        onclick: () => open(i.id),
+      }, [
+        el('div', { class: 'row' }, [
+          el('b', { textContent: caseId || i.id }),
+          ...(shortId ? [el('span', { class: 'sub', textContent: shortId })] : []),
+        ]),
+        ...(isAdmin() ? [el('span', { class: 'owner-tag' + (i.owner ? '' : ' none'), textContent: i.owner ? ('담당: ' + i.ownerName) : '담당: 미배정' })] : []),
+        el('small', { textContent: i.when }),
+        el('small', { textContent: i.summary || '내용 없음' }),
+      ]);
+    }) : [el('div', { class: 'state-empty', textContent: '해당 기록 없음' })];
+    return el('section', { class: 'state-sec' }, [
+      el('div', { class: 'state-hd s' + idx }, [st, el('span', { textContent: list.length + '건' })]),
+      ...body,
+    ]);
+  });
+  $('list').replaceChildren(...sections);
+}
+
+// ── 상세(편집)
+async function open(id) {
+  if (dirty && !confirm('저장하지 않은 수정이 있어요. 버리고 다른 기록을 열까요?')) return;
+  $('detail').replaceChildren(loading('기록을 여는 중…'));
+  try { current = await run('get', { id }); dirty = false; drawDetail(); drawList(); }
+  catch (e) { toast('기록을 못 열었어요: ' + e.message, 'err'); }
+}
+let openMenu = null, openMenuBtn = null;
+function closeAreaMenu() {
+  if (openMenu) { openMenu.remove(); openMenu = null; openMenuBtn = null; }
+}
+document.addEventListener('click', e => {
+  if (openMenu && !openMenu.contains(e.target) && e.target !== openMenuBtn) closeAreaMenu();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAreaMenu(); });
+window.addEventListener('resize', closeAreaMenu);
+
+// 엑셀처럼 클릭하면 아래로 11개 영역(공식 10개 + 보호자)이 펼쳐져 선택·체크할 수 있는 드롭다운
+function areaDropdown(value, onChange) {
+  const picked = new Set(String(value || '').split(',').map(s => s.trim()).filter(Boolean));
+  const extra = [...picked].filter(a => !NEED_AREAS.includes(a));
+  const all = NEED_AREAS.concat(extra);
+  const btn = el('button', { type: 'button', class: 'dd-btn', 'aria-haspopup': 'listbox' });
+  const renderLabel = () => {
+    const chosen = all.filter(a => picked.has(a));
+    btn.textContent = chosen.length ? chosen.join(', ') : '영역 선택';
+    btn.classList.toggle('empty-val', !chosen.length);
+  };
+  renderLabel();
+  btn.onclick = e => {
+    e.stopPropagation();
+    if (openMenuBtn === btn) { closeAreaMenu(); return; }
+    closeAreaMenu();
+    const menu = el('div', { class: 'dd-menu', role: 'listbox', 'aria-multiselectable': 'true' });
+    all.forEach(name => {
+      const opt = el('button', {
+        type: 'button',
+        class: 'dd-opt' + (picked.has(name) ? ' on' : ''),
+        textContent: name,
+        role: 'option',
+        'aria-selected': picked.has(name),
+      });
+      opt.onclick = ev => {
+        ev.stopPropagation();
+        if (picked.has(name)) picked.delete(name); else picked.add(name);
+        opt.classList.toggle('on', picked.has(name));
+        opt.setAttribute('aria-selected', picked.has(name));
+        renderLabel();
+        onChange(all.filter(a => picked.has(a)).join(', '));
+        touch();
+      };
+      menu.append(opt);
+    });
+    document.body.append(menu);
+    const rect = btn.getBoundingClientRect();
+    const menuH = Math.min(340, menu.scrollHeight + 4);
+    const below = window.innerHeight - rect.bottom;
+    const top = (below >= menuH || below >= rect.top) ? rect.bottom + 4 : Math.max(8, rect.top - menuH - 4);
+    const left = Math.min(rect.left, Math.max(8, window.innerWidth - Math.max(190, rect.width) - 8));
+    menu.style.top = top + 'px';
+    menu.style.left = left + 'px';
+    menu.style.minWidth = Math.max(190, rect.width) + 'px';
+    openMenu = menu;
+    openMenuBtn = btn;
+  };
+  return btn;
+}
+function priButtons(value, onPick) {
+  const box = el('div', { class: 'pri', role: 'radiogroup', 'aria-label': '우선순위' });
+  ['상', '중', '하'].forEach(v => {
+    const b = el('button', { type: 'button', textContent: v, class: v === value ? 'on' : '', 'data-v': v, 'aria-pressed': v === value });
+    b.onclick = () => { value = value === v ? '' : v; [...box.children].forEach(x => { x.classList.toggle('on', x.textContent === value); x.setAttribute('aria-pressed', x.textContent === value); }); onPick(value); touch(); };
+    box.append(b);
+  });
+  return box;
+}
+function input(value, onInput, type) {
+  const i = el('input', { type: type || 'text', value: value || '' });
+  i.oninput = () => { onInput(i.value); touch(); };
+  return i;
+}
+// hint: AI 제안. 칸이 비어 있을 때 회색으로 보이고, Tab(또는 버튼)으로 넣는다. 넣기 전에는 저장되지 않는다.
+function area(value, onInput, rows, hint) {
+  const t = el('textarea', { value: value || '', rows: rows || 2 });
+  t.oninput = () => { onInput(t.value); grow(t); touch(); };
+  if (hint) {
+    t.placeholder = hint;
+    if (!t.value) t.rows = Math.max(t.rows, hint.split('\n').length);
+    t.addEventListener('keydown', e => {
+      if (e.key === 'Tab' && !e.shiftKey && !e.isComposing && !t.value) { e.preventDefault(); useHint(t); }
+    });
+  }
+  requestAnimationFrame(() => grow(t));
+  return t;
+}
+function useHint(t) {
+  if (t.value || !t.placeholder) return;
+  t.value = t.placeholder;
+  t.dispatchEvent(new Event('input'));
+}
+// 폰처럼 Tab 키가 없는 기기용 버튼. 칸에 글이 있으면 숨긴다.
+function tabButton(t) {
+  if (!t.placeholder) return '';
+  const b = el('button', { type: 'button', class: 'tab', textContent: 'Tab 제안 넣기', hidden: !!t.value,
+    onclick: () => { useHint(t); t.focus(); } });
+  t.addEventListener('input', () => { b.hidden = !!t.value; });
+  return b;
+}
+function field(label, value, onInput, hint) {
+  const t = area(value, onInput, 2, hint);
+  t.setAttribute('aria-label', label);
+  return el('div', { class: 'f' }, [el('div', { class: 'lab' }, [el('span', { textContent: label }), tabButton(t)]), t]);
+}
+function drawDetail() {
+  const { rec, needs, plans } = current;
+  const admin = isAdmin();
+  const isApproved = rec['상태'] === '승인';
+  const lockedForWorker = isApproved && !admin;
+  const save = el('button', { class: 'btn save', textContent: '저장', disabled: lockedForWorker, onclick: () => submit(false) });
+  const ok = admin ? el('button', { class: 'btn ok', textContent: '승인', onclick: () => submit(true) }) : null;
+  const ownerField = admin
+    ? el('label', { class: 'f' }, ['담당 사례관리자', (() => {
+        const curOwner = String(rec['담당자'] || '').toLowerCase().trim();
+        const opts = [el('option', { value: '', textContent: '미배정' })].concat(
+          users.filter(u => u.active || u.email === curOwner).map(u =>
+            el('option', { value: u.email, textContent: (u.name || u.email) + ' (' + u.role + ')' }))
+        );
+        if (curOwner && !users.some(u => u.email === curOwner)) {
+          opts.push(el('option', { value: curOwner, textContent: curOwner }));
+        }
+        const s = el('select', {}, opts);
+        s.value = curOwner;
+        s.onchange = () => { rec['담당자'] = s.value; touch(); };
+        return s;
+      })()])
+    : el('label', { class: 'f' }, ['담당 사례관리자', el('input', { type: 'text', value: (me && me.name) || rec['담당자'] || '', disabled: true })]);
+  const modBy = rec['최종수정자'] ? ' (' + rec['최종수정자'] + ')' : '';
+  const okBy = rec['승인자'] ? ' (' + rec['승인자'] + ')' : '';
+  const kids = [
+    el('div', { class: 'head' }, [el('h2', { textContent: rec['상담ID'] }), badge(rec['상태']), el('span', { class: 'sp' }), save, ...(ok ? [ok] : [])]),
+    el('p', { class: 'note', textContent: '대상자 ' + rec['대상자ID'] +
+      (rec['수정일시'] ? ' · 마지막 수정 ' + rec['수정일시'] + modBy : '') +
+      (rec['승인일시'] ? ' · 승인 ' + rec['승인일시'] + okBy : '') +
+      (isApproved ? ' · 승인 완료된 공식 기록이에요.' : ' · AI 초안은 관리자 승인 전까지 공식 기록이 아니에요.') }),
+    ...(isApproved ? [el('p', { class: 'approved-note', textContent: admin
+      ? '승인된 기록이에요. 내용을 고쳐 \'저장\'을 누르면 \'검토중\'으로 돌아가 다시 승인해야 해요.'
+      : '승인 완료된 공식 기록이에요. 수정이 필요하면 관리자에게 요청해 주세요.' })] : []),
+    ...(!admin && !isApproved ? [el('p', { class: 'worker-note', textContent: '사례관리자 화면이에요. 내용을 검토해 \'저장\'하면 관리자가 확인 후 최종 승인해요.' })] : []),
+    el('div', { class: 'grid3' }, [
+      el('label', { class: 'f' }, ['상담일시', input(rec['상담일시'], v => rec['상담일시'] = v)]),
+      el('label', { class: 'f' }, ['상담유형', (() => {
+        const s = el('select', {}, ['', '가정방문', '전화상담', '내방상담', '기타'].map(o => el('option', { value: o, textContent: o || '선택' })));
+        s.value = rec['상담유형']; s.onchange = () => { rec['상담유형'] = s.value; touch(); }; return s; })()]),
+      ownerField,
+    ]),
+    el('p', { class: 'legend' }, ['빈 칸의 ', el('i', { textContent: '회색 기울임 글씨' }),
+      '는 AI 제안이에요. 그 칸에서 Tab 키를 누르면 들어가고, 넣은 뒤에 고칠 수 있어요. 넣지 않은 제안은 저장되지 않아요.']),
+    el('details', { class: 'rules-box' }, [
+      el('summary', { textContent: '상담기록 작성 원칙 · 개입계획 기준 보기' }),
+      el('ul', {}, [
+        '공통: 보고서 음슴체(-임., -함., -됨., -있음.)로 작성. 받아쓰기 원문은 원형 보존, 초안만 문맥에 맞게 다듬기.',
+        '대상자 진술: 대상자·가족이 말한 사실(~라고 호소함.) / 사회복지사 관찰: 직접 확인한 상태(~관찰됨., ~보임.).',
+        '위험징후: 확정 진단 금지, 주의 신호만 기록(~고위험임., ~우려 있음.).',
+        '개입계획: 구체적 서비스 · 측정 기준 · 실행 가능 자원 · 11개 욕구영역 연계 · 목표기한(타임라인) 명시.',
+      ].map(t => el('li', { textContent: t }))),
+    ]),
+    ...FIELDS.map(([k, label, ai]) => field(label, rec[k], v => rec[k] = v, ai ? rec['AI제안_' + k] : '')),
+  ];
+
+  let refreshBokjiro = () => {};
+  kids.push(el('h3', { textContent: '욕구 및 우선순위' }),
+    el('p', { class: 'smart-tip', textContent: '구체적 서비스 · 측정 기준 · 실행 가능 자원 · 11개 영역 연계 · 목표기한 설정' }));
+  const needList = el('div', { class: 'need-rows' });
+  const drawNeeds = () => {
+    closeAreaMenu();
+    needList.replaceChildren(...(needs.length ? needs.map((n, i) => {
+      const dueSel = el('select', { 'aria-label': '목표기한' },
+        TIMELINES.map(o => el('option', { value: o, textContent: o || '목표기한 선택' })));
+      dueSel.value = TIMELINES.includes(n.due) ? n.due : '';
+      dueSel.onchange = () => { n.due = dueSel.value; touch(); };
+      const needT = area(n.need, v => n.need = v);
+      needT.setAttribute('aria-label', '구체적 욕구');
+      const planT = area(n.plan, v => {
+        n.plan = v;
+        const m = v.match(/\[(즉시\(3일 이내\)|1주 이내|2주 이내|1개월 이내|3개월 이내|지속 관리)\]/);
+        if (m && !n.due) { n.due = m[1]; dueSel.value = m[1]; }
+      }, 2, n.aiPlan);
+      planT.setAttribute('aria-label', '개입계획');
+      return el('div', { class: 'need-row' }, [
+        el('div', { class: 'need-top' }, [
+          areaDropdown(n.area, v => { n.area = v; refreshBokjiro(); }),
+          priButtons(n.pri, v => n.pri = v),
+          dueSel,
+          el('span', { class: 'sp' }),
+          el('button', { class: 'del', type: 'button', textContent: '×', 'aria-label': '욕구 삭제',
+            onclick: () => { needs.splice(i, 1); drawNeeds(); refreshBokjiro(); touch(); } }),
+        ]),
+        el('div', { class: 'need-cols' }, [
+          el('div', { class: 'need-col' }, [el('span', { textContent: '구체적 욕구' }), needT]),
+          el('div', { class: 'need-col' }, [el('div', { class: 'lab' }, [el('span', { textContent: '개입계획' }), tabButton(planT)]), planT]),
+        ]),
+      ]);
+    }) : [el('div', { class: 'state-empty', textContent: '등록된 욕구가 없어요.' })]));
+  };
+  drawNeeds();
+  kids.push(needList,
+    el('button', { class: 'add', type: 'button', textContent: '+ 욕구 추가', onclick: () => { needs.push({ area: '', need: '', pri: '', plan: '', due: '' }); drawNeeds(); touch(); } }));
+
+  // ── 복지로(bokjiro.go.kr) 로컬 자원 추천 패널 (개인정보 외부 전송 없이 브라우저 로컬에서 매칭)
+  const bkAreaSel = el('select', { 'aria-label': '복지로 영역 필터' }, [
+    el('option', { value: 'AUTO', textContent: '이 사례 자동 추천' }),
+    el('option', { value: 'ALL', textContent: '전체 복지로 자원 (' + bokjiro.length + ')' }),
+    ...NEED_AREAS.map(a => el('option', { value: a, textContent: a })),
+  ]);
+  const bkSearch = el('input', { type: 'text', placeholder: '복지로 서비스 검색 (예: 식사, 안전바, 우울, 치매)' });
+  const bkGrid = el('div', { class: 'bk-grid' });
+  refreshBokjiro = () => {
+    const mode = bkAreaSel.value;
+    const q = bkSearch.value.trim();
+    const caseAreas = new Set();
+    needs.forEach(n => String(n.area || '').split(',').map(s => s.trim()).filter(Boolean).forEach(a => caseAreas.add(a)));
+    const hay = [rec['주요상담내용'], rec['대상자진술'], rec['관찰사항'], rec['위험징후'], ...needs.map(n => n.need)].join(' ');
+    let list = bokjiro.map(r => {
+      let score = 0;
+      r.areas.forEach(a => { if (caseAreas.has(a)) score += 3; });
+      (r.keywords || []).forEach(w => { if (hay.includes(w)) score += 2; });
+      return { r, score };
+    });
+    if (q) {
+      list = list.filter(x => (x.r.name + ' ' + x.r.summary + ' ' + x.r.areas.join(' ') + ' ' + (x.r.keywords || []).join(' ')).includes(q));
+    } else if (mode === 'AUTO') {
+      const hit = list.filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+      list = (hit.length ? hit : list).slice(0, 6);
+    } else if (mode !== 'ALL') {
+      list = list.filter(x => x.r.areas.includes(mode));
+    }
+    bkGrid.replaceChildren(...(list.length ? list.map(({ r }) => el('div', { class: 'bk-card' }, [
+      el('div', { class: 'bk-top' }, [el('b', { textContent: r.name }), el('span', { class: 'bk-tl', textContent: r.timeline || '2주 이내' })]),
+      el('div', { class: 'bk-tags' }, r.areas.map(a => el('span', { class: 'bk-tag', textContent: a }))),
+      el('p', { class: 'bk-desc', textContent: r.summary }),
+      el('p', { class: 'bk-meta', textContent: '신청: ' + r.how }),
+      el('div', { class: 'bk-acts' }, [
+        el('button', { type: 'button', class: 'b1', textContent: '+ 제공 서비스 넣기', onclick: () => {
+          const line = '• [복지로] ' + r.name + ' 안내 및 연계 권유함.';
+          rec['제공서비스'] = rec['제공서비스'] ? rec['제공서비스'].trim() + '\n' + line : line;
+          const ta = $('detail').querySelector('textarea[aria-label="제공 서비스"]');
+          if (ta) { ta.value = rec['제공서비스']; ta.dispatchEvent(new Event('input')); }
+          touch();
+          toast(r.name + '을(를) 제공 서비스에 넣었어요.', 'ok');
+        } }),
+        el('button', { type: 'button', class: 'b2', textContent: '+ 개입계획 추가', onclick: () => {
+          const tl = r.timeline || '2주 이내';
+          needs.push({
+            area: r.areas.slice(0, 2).join(', '),
+            need: r.name + ' 연계 지원 필요함.',
+            pri: tl === '즉시(3일 이내)' || tl === '1주 이내' ? '상' : '중',
+            plan: '[' + tl + '] ' + r.name + ' 신청·연계 완료하고 이용 여부 점검함.',
+            due: tl,
+          });
+          drawNeeds(); touch();
+          toast(r.name + ' 개입계획을 추가했어요.', 'ok');
+        } }),
+        el('a', { class: 'b3', href: r.url, target: '_blank', rel: 'noopener', textContent: '복지로 ↗' }),
+      ]),
+    ])) : [el('div', { class: 'state-empty', textContent: '일치하는 복지로 자원이 없어요.' })]));
+  };
+  bkAreaSel.onchange = refreshBokjiro;
+  bkSearch.oninput = refreshBokjiro;
+  refreshBokjiro();
+  kids.push(el('section', { class: 'bk-box' }, [
+    el('div', { class: 'bk-hd' }, [
+      el('h3', { textContent: '복지로(bokjiro.go.kr) 연계 자원 추천' }),
+      el('span', { class: 'bk-sub', textContent: '로컬 복지자원 DB 매칭 · 상담내용 외부 전송 없음' }),
+    ]),
+    el('div', { class: 'bk-bar' }, [bkAreaSel, bkSearch]),
+    bkGrid,
+  ]));
+
+  kids.push(el('h3', { textContent: '후속조치 관리' }));
+  const planBody = el('tbody');
+  const drawPlans = () => planBody.replaceChildren(...plans.map((p, i) => el('tr', {}, [
+    el('td', { style: 'min-width:200px' }, [area(p.text, v => p.text = v)]),
+    el('td', { style: 'width:138px' }, [priButtons(p.pri, v => p.pri = v)]),
+    el('td', { style: 'width:140px' }, [input(p.due, v => p.due = v, 'date')]),
+    el('td', { style: 'width:96px' }, [(() => { const s = el('select', {}, STEPS.map(o => el('option', { value: o, textContent: o })));
+      s.value = p.step || '예정'; s.onchange = () => { p.step = s.value; touch(); }; return s; })()]),
+    el('td', { style: 'min-width:140px;width:22%' }, [area(p.result, v => p.result = v, 1)]),
+    el('td', { style: 'width:36px' }, [el('button', { class: 'del', type: 'button', textContent: '×', 'aria-label': '후속조치 삭제',
+      onclick: () => { plans.splice(i, 1); drawPlans(); touch(); } })])])));
+  drawPlans();
+  kids.push(el('div', { class: 'table-wrap' }, [el('table', {}, [el('thead', {}, [el('tr', {}, ['개입내용', '우선순위', '예정일', '진행', '결과', ''].map(h => el('th', { textContent: h })))]), planBody])]),
+    el('button', { class: 'add', type: 'button', textContent: '+ 후속조치 추가', onclick: () => { plans.push({ text: '', pri: '', due: '', step: '예정', result: '' }); drawPlans(); touch(); } }));
+
+  kids.push(el('details', {}, [el('summary', { textContent: '받아쓰기 원문 보기 (근거 확인용, 수정 불가)' }),
+    el('pre', { textContent: rec['원문'] || '원문 없음' })]));
+  $('detail').replaceChildren(...kids);
+}
+async function submit(approve) {
+  const wasApproved = current.rec['상태'] === '승인';
+  if (approve && !confirm('승인하면 사례관리자가 확인한 최종 기록이 돼요. 승인할까요?')) return;
+  if (!approve && wasApproved && !confirm('이미 승인된 기록이에요. 저장하면 상태가 \'검토중\'으로 바뀌어 다시 승인해야 해요. 저장할까요?')) return;
+  const btns = $('detail').querySelectorAll('.btn');
+  btns.forEach(b => b.disabled = true);
+  try {
+    const id = current.rec['상담ID'];
+    const expectedMod = current.rec['수정일시'] || '';
+    current = await run('save', { id, rec: current.rec, needs: current.needs, plans: current.plans, approve, expectedMod });
+    dirty = false;
+    const it = items.find(i => i.id === id);
+    if (it) {
+      it.state = current.rec['상태'];
+      it.owner = String(current.rec['담당자'] || '').toLowerCase().trim();
+      const u = users.find(x => x.email === it.owner);
+      it.ownerName = it.owner ? ((u && u.name) || it.owner) : '';
+    }
+    applyRoleUI();
+    drawDetail(); drawList();
+    toast(approve ? '승인했어요.' : (wasApproved ? '저장했어요. 상태가 \'검토중\'으로 바뀌었어요.' : '저장했어요.'), 'ok');
+  } catch (e) {
+    btns.forEach(b => b.disabled = false);
+    toast('저장하지 못했어요: ' + e.message, 'err');
+  }
+}
+
+// ── 관리자 전용 사용자 관리 모달
+function drawUsersModal() {
+  $('userList').replaceChildren(...users.map(u => {
+    const nameIn = el('input', { type: 'text', value: u.name || '', 'aria-label': '이름' });
+    const roleSel = el('select', { 'aria-label': '역할' }, ['사례관리자', '관리자'].map(r => el('option', { value: r, textContent: r })));
+    roleSel.value = u.role;
+    const activeSel = el('select', { 'aria-label': '상태' }, [el('option', { value: '1', textContent: '사용' }), el('option', { value: '0', textContent: '중지' })]);
+    activeSel.value = u.active ? '1' : '0';
+    const isSuper = u.email === 'geenparkai@gmail.com';
+    if (isSuper) { roleSel.disabled = true; activeSel.disabled = true; }
+    const saveBtn = el('button', { type: 'button', class: 'u-save', textContent: '저장' });
+    saveBtn.onclick = async () => {
+      saveBtn.disabled = true;
+      try {
+        users = await run('saveUser', { user: { email: u.email, name: nameIn.value, role: roleSel.value, active: activeSel.value === '1' } });
+        drawUsersModal();
+        applyRoleUI();
+        if (current) drawDetail();
+        toast('사용자 정보를 저장했어요.', 'ok');
+      } catch (e) {
+        toast('저장하지 못했어요: ' + e.message, 'err');
+        saveBtn.disabled = false;
+      }
+    };
+    return el('div', { class: 'u-row' }, [el('small', { textContent: u.email }), nameIn, roleSel, activeSel, saveBtn]);
+  }));
+}
+$('usersBtn').onclick = async () => {
+  $('userModal').hidden = false;
+  $('userList').replaceChildren(loading('사용자 목록을 불러오는 중…'));
+  try { users = await run('users'); drawUsersModal(); }
+  catch (e) { toast('사용자 목록을 못 불러왔어요: ' + e.message, 'err'); $('userModal').hidden = true; }
+};
+$('closeUsersBtn').onclick = () => { $('userModal').hidden = true; };
+$('userModal').onclick = e => { if (e.target === $('userModal')) $('userModal').hidden = true; };
+$('addUserForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('addUserForm').querySelector('button');
+  btn.disabled = true;
+  try {
+    users = await run('saveUser', {
+      user: { email: $('newUEmail').value, name: $('newUName').value, role: $('newURole').value, active: true },
+    });
+    $('newUEmail').value = '';
+    $('newUName').value = '';
+    drawUsersModal();
+    applyRoleUI();
+    if (current) drawDetail();
+    toast('사용자를 등록했어요.', 'ok');
+  } catch (err) {
+    toast('등록하지 못했어요: ' + err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+};
+$('ownerFilter').onchange = () => { ownerFilter = $('ownerFilter').value; drawList(); };
+$('switchModeBtn').onclick = () => {
+  if (!hasAdmin()) return;
+  viewMode = viewMode === 'admin' ? 'worker' : 'admin';
+  applyRoleUI();
+  drawList();
+  if (current) drawDetail();
+  toast(viewMode === 'admin' ? '관리자 화면으로 전환했어요.' : '사례관리자 화면으로 전환했어요.', 'ok');
+};
+
+// ── Google 로그인(Firebase Auth)
+function showGate(msg, err, btnText) {
+  $('app').hidden = true;
+  $('gate').hidden = false;
+  $('gateSpin').hidden = true;
+  $('gateMsg').textContent = msg;
+  $('gateErr').textContent = err || '';
+  $('gateErr').hidden = !err;
+  $('loginBtn').textContent = btnText || 'Google 계정으로 로그인';
+  $('loginBtn').hidden = false;
+}
+async function doLogin(selectAccount) {
+  $('gateErr').hidden = true;
+  $('loginBtn').disabled = true;
+  try {
+    const provider = new GoogleAuthProvider();
+    if (selectAccount) provider.setCustomParameters({ prompt: 'select_account' });
+    // firebaseapp.com(authDomain과 같은 출처)에서는 팝업 없이 같은 탭 리다이렉트로 안정 로그인
+    if (location.hostname === 'careflow-f8c4f.firebaseapp.com') {
+      await signInWithRedirect(auth, provider);
+      return;
+    }
+    await signInWithPopup(auth, provider);
+  } catch (e) {
+    if (e.code === 'auth/popup-closed-by-user') return;
+    if (e.code === 'auth/popup-blocked') {
+      location.href = 'https://careflow-f8c4f.firebaseapp.com/admin/';
+      return;
+    }
+    const msg = e.code === 'auth/operation-not-allowed'
+      ? 'Firebase 콘솔에서 Google 로그인을 아직 켜지 않았어요.'
+      : '로그인하지 못했어요: ' + (e.message || e.code);
+    $('gateErr').textContent = msg;
+    $('gateErr').hidden = false;
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+}
+
+getRedirectResult(auth).catch(e => {
+  $('gateErr').textContent = '로그인하지 못했어요: ' + (e.message || e.code);
+  $('gateErr').hidden = false;
+});
+
+$('loginBtn').onclick = () => doLogin(!!auth.currentUser);
+$('logoutBtn').onclick = async () => {
+  if (dirty && !confirm('저장하지 않은 수정이 있어요. 로그아웃할까요?')) return;
+  dirty = false; current = null; items = []; users = []; me = null; viewMode = 'worker'; loadedUid = '';
+  await signOut(auth);
+};
+$('reload').onclick = checkNew;
+
+onAuthStateChanged(auth, user => {
+  if (!user) {
+    me = null; loadedUid = '';
+    showGate('관리자 또는 등록된 사례관리자 Google 계정으로 로그인해 주세요.', '', 'Google 계정으로 로그인');
+    return;
+  }
+  if (loadedUid !== user.uid) {
+    loadedUid = user.uid;
+    $('gateMsg').textContent = '권한을 확인하는 중…';
+    $('gateSpin').hidden = false;
+    $('loginBtn').hidden = true;
+    $('gateErr').hidden = true;
+    $('list').replaceChildren(loading('불러오는 중…'));
+    $('detail').replaceChildren(el('div', { class: 'empty', textContent: '왼쪽에서 상담 기록을 고르세요.' }));
+    load().then(ok => { if (ok) checkNew(); });
+  }
+});
+</script>
+</body>
+</html>

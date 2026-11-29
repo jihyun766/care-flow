@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<!-- Apps Script는 Code.gs에서 넣어 줬지만 Firebase에선 직접 넣어야 폰 화면 크기에 맞는다 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>케어플로 상담 녹음</title>
+<meta name="description" content="녹음만 하면 상담기록이 자동으로 작성돼요">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="케어플로">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://careflow-f8c4f.web.app/">
+<meta property="og:title" content="케어플로 상담 녹음">
+<meta property="og:description" content="녹음만 하면 상담기록이 자동으로 작성돼요">
+<meta property="og:image" content="https://careflow-f8c4f.web.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#0f766e">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<!-- 쓰는 아이콘 5개만 받는다 (이름은 알파벳 순서여야 함) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=check_circle,cloud_upload,mic,schedule,stop_circle&display=block">
+<style>
+  /* 디자인: Google Stitch 프로젝트 "CareFlow Counseling Recorder" */
+  :root {
+    --brand: #0f766e; --brand-hover: #00504a; --brand-tint: #e8f3f0; --on-brand-tint: #003733;
+    --rec: #e5484d; --rec-dark: #b5242f; --rec-tint: #ffedeb; --on-rec-tint: #92011a;
+    --bg: #f4f6f8; --card: #fff; --subtle: #eff1f3; --ink: #191c1e; --muted: #444749; --faint: #5c5f61;
+    --outline: #c4c7c9; --line: #e0e3e5; --ok: #15803d; --ok-tint: #dcfce7; --err: #c62828; --err-tint: #fdecec;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased;
+    font-family: Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; }
+  .wrap { max-width: 440px; margin: 0 auto; min-height: 100vh; min-height: 100dvh;
+    padding: calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 24px; }
+  .install-bar { background: var(--brand-tint); color: var(--on-brand-tint); border-radius: 14px;
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+  .install-bar span { line-height: 1.4; font-weight: 500; }
+  .install-bar button { border: 0; border-radius: 10px; background: var(--brand); color: #fff;
+    padding: 8px 13px; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .install-bar .x { background: transparent; color: var(--muted); padding: 4px 6px; font-size: 16px; }
+
+  header { display: flex; align-items: flex-start; gap: 16px; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; background: var(--brand); color: #fff; flex-shrink: 0;
+    display: grid; place-items: center; font-size: 18px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  h1 { margin: 0 0 4px; font-size: 20px; line-height: 28px; letter-spacing: -.2px; }
+  header p { margin: 0; font-size: 14px; line-height: 22px; color: var(--muted); }
+
+  .view { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 32px; }
+  .view[hidden] { display: none; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.05); display: flex; flex-direction: column; gap: 16px; }
+  .card.center { align-items: center; text-align: center; gap: 32px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { font-size: 18px; line-height: 26px; font-weight: 600; }
+  select { width: 100%; min-height: 56px; padding: 8px 16px; border: 1px solid var(--outline); border-radius: 14px;
+    background: var(--card); color: var(--ink); font: inherit; font-size: 16px; }
+  select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-tint); }
+
+  button { font: inherit; border: 0; cursor: pointer; transition: transform .12s ease-out; }
+  button:active { transform: scale(.98); }
+  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .btn-tint { min-height: 44px; padding: 8px 16px; border-radius: 14px; flex-shrink: 0;
+    background: var(--brand-tint); color: var(--on-brand-tint); font-size: 14px; font-weight: 600; }
+  .btn { width: 100%; min-height: 56px; padding: 16px 24px; border-radius: 14px; font-size: 16px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn.primary { background: var(--brand); color: #fff; }
+  .btn.ghost { min-height: 48px; background: transparent; color: var(--muted); }
+  .btn.stop { min-height: 60px; background: var(--rec-dark); color: #fff; font-size: 18px; }
+  .btn-rec { align-self: center; width: 176px; height: 176px; border-radius: 50%; background: var(--rec); color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    font-size: 20px; font-weight: 700; box-shadow: 0 10px 24px rgba(229,72,77,.35); }
+  .btn-rec.mic { background: var(--brand); box-shadow: 0 10px 24px rgba(15,118,110,.3); }
+  .btn-rec:active { transform: scale(.97); }
+
+  .ms { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; font-size: 24px;
+    line-height: 1; display: inline-block; width: 1em; height: 1em; overflow: hidden; white-space: nowrap;
+    direction: ltr; font-feature-settings: 'liga'; -webkit-font-feature-settings: 'liga'; }
+  .fill { font-variation-settings: 'FILL' 1; }
+  .hint { margin: 0; font-size: 14px; line-height: 22px; color: var(--muted); text-align: center; }
+
+  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px;
+    background: var(--rec-tint); color: var(--on-rec-tint); font-weight: 600; }
+  .badge i { width: 12px; height: 12px; border-radius: 50%; background: var(--rec); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .timer, .big { font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+  .big { color: var(--brand); }
+  @media (min-width: 640px) { .timer, .big { font-size: 40px; line-height: 48px; } }
+  h2 { margin: 0; font-size: 24px; line-height: 32px; letter-spacing: -.25px; }
+  h2.md { font-size: 20px; line-height: 28px; }
+  .stack { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .chip { width: 100%; border-radius: 14px; background: var(--subtle); padding: 16px; color: var(--muted);
+    display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .chip b { color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { font-size: 14px; font-weight: 600; color: var(--brand); }
+  .circle { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; }
+  .circle.brand { background: var(--brand-tint); color: var(--on-brand-tint); }
+  .circle.ok { background: var(--ok-tint); color: var(--ok); }
+  .circle .ms { font-size: 40px; }
+  /* shortcut: 실제 진행률 대신 움직이는 막대. 진행률(%)이 필요하면 fetch를 XHR upload.onprogress로 바꾼다 */
+  .bar { width: 100%; height: 12px; border-radius: 999px; background: var(--subtle); overflow: hidden; }
+  .bar i { display: block; width: 40%; height: 100%; border-radius: 999px; background: var(--brand);
+    animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+  .status { display: none; border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.5; font-weight: 500; }
+  .status.info { display: block; background: var(--brand-tint); color: var(--brand); }
+  .status.ok { display: block; background: var(--ok-tint); color: var(--ok); }
+  .status.err { display: block; background: var(--err-tint); color: var(--err); }
+  .links { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; }
+  .links button { background: none; color: var(--muted); font-size: 14px; padding: 8px 4px;
+    text-decoration: underline; text-underline-offset: 4px; }
+  .links span { color: var(--faint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">CF</div>
+    <div><h1>케어플로 상담 녹음</h1><p>녹음만 하면 상담기록이 자동으로 작성돼요</p></div>
+  </header>
+
+  <!-- 1. 녹음 준비 -->
+  <main class="view" id="v-ready">
+    <section class="card">
+      <div class="row">
+        <label class="title" for="caseNo">대상자 선택</label>
+        <button class="btn-tint" id="newCase">+ 새 대상자</button>
+      </div>
+      <select id="caseNo"><option value="">불러오는 중…</option></select>
+    </section>
+    <div class="stack">
+      <button class="btn-rec" id="rec"><span class="ms fill" id="recIcon" style="font-size:44px" aria-hidden="true">mic</span><span id="recLabel">녹음 시작</span></button>
+      <p class="hint" id="hint"></p>
+    </div>
+  </main>
+
+  <!-- 2. 녹음 중 -->
+  <main class="view" id="v-recording" hidden>
+    <article class="card center">
+      <div class="badge"><i aria-hidden="true"></i><span id="recCase"></span></div>
+      <div class="stack">
+        <div class="timer" id="timer">00:00:00</div>
+        <p class="hint">휴대폰 화면이 꺼지지 않도록 주의해 주세요</p>
+      </div>
+      <button class="btn stop" id="stop"><span class="ms fill" style="font-size:26px" aria-hidden="true">stop_circle</span>녹음 끝내기</button>
+    </article>
+  </main>
+
+  <!-- 3. 전송 확인 -->
+  <main class="view" id="v-confirm" hidden>
+    <article class="card center">
+      <div class="stack">
+        <div class="big" id="cCase"></div>
+        <h2 id="cTitle"></h2>
+      </div>
+      <div class="chip"><span class="ms" aria-hidden="true">schedule</span><span id="cLenLabel">녹음 길이</span><b id="cLen"></b></div>
+      <div style="width:100%;display:flex;flex-direction:column;gap:8px">
+        <button class="btn primary" id="send">보내기</button>
+        <button class="btn ghost" id="discard">지우고 다시 녹음</button>
+      </div>
+    </article>
+  </main>
+
+  <!-- 4. 보내는 중 -->
+  <main class="view" id="v-sending" hidden>
+    <article class="card center" style="padding:48px 24px">
+      <div class="circle brand" style="width:64px;height:64px"><span class="ms" style="font-size:32px" aria-hidden="true">cloud_upload</span></div>
+      <div class="stack" style="gap:4px">
+        <span class="meta" id="sMeta"></span>
+        <h2 class="md">보내는 중… 화면을 닫지 마세요</h2>
+      </div>
+      <div class="bar" role="progressbar" aria-label="녹음 파일 보내는 중"><i></i></div>
+    </article>
+  </main>
+
+  <!-- 5. 전송 완료 -->
+  <main class="view" id="v-done" hidden>
+    <article class="card center">
+      <div class="circle ok"><span class="ms fill" aria-hidden="true">check_circle</span></div>
+      <div class="stack">
+        <h2>보냈어요</h2>
+        <p class="hint" style="font-size:16px">잠시 뒤 상담기록에 자동으로 들어가요.</p>
+      </div>
+      <div class="chip" style="padding:8px 16px"><span id="dMeta"></span></div>
+      <button class="btn primary" id="again">새 녹음</button>
+    </article>
+  </main>
+
+  <div class="status" id="status" role="status"></div>
+
+  <div class="install-bar" id="installBar" hidden>
+    <span id="installMsg">홈 화면에 앱으로 설치하면 바로 실행할 수 있어요.</span>
+    <button id="installBtn" type="button">앱 설치</button>
+    <button id="installClose" class="x" type="button" aria-label="닫기">×</button>
+  </div>
+
+  <nav class="links" id="links" aria-label="다른 방법으로 올리기">
+    <button id="sysRec">휴대폰 녹음 앱으로 녹음하기</button><span aria-hidden="true">·</span><button id="pick">파일 올리기</button><span aria-hidden="true">·</span><button id="howInstall">앱으로 설치</button>
+  </nav>
+  <input id="sysFile" type="file" accept="audio/*" capture hidden>
+  <input id="file" type="file" accept="audio/*" hidden>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+// pending: 아직 못 보낸 녹음(잃어버리지 않게 보관). pendingNo/pendingLen: 그 녹음의 대상자·길이.
+let recorder, chunks = [], wakeLock, pending, pendingNo, pendingLen, started, tick;
+
+function show(v) {
+  ['ready', 'recording', 'confirm', 'sending', 'done'].forEach(n => { $('v-' + n).hidden = n !== v; });
+  $('links').hidden = v !== 'ready';
+  if (v !== 'ready' && v !== 'confirm') $('status').className = 'status';
+}
+function say(text, kind) { $('status').textContent = text; $('status').className = 'status ' + (kind || 'info'); }
+
+function fillCases(list, selected) {
+  $('caseNo').innerHTML = list.length ? '' : '<option value="">← 새 대상자를 눌러 주세요</option>';
+  list.forEach(n => $('caseNo').add(new Option('CASE_' + n, n)));
+  if (list.includes(selected)) $('caseNo').value = selected;
+}
+// 저장 창구(구글 Apps Script). 이 화면이 Firebase에 있든 구글에 있든 여기로 보낸다.
+const API = 'https://script.google.com/macros/s/AKfycbyyFcdKwvAm9tXo9FTPZFGz1MY6SFjhVBI57sRWQ78D51vxHF4Hk5kSURvpJDrXTUau/exec';
+async function call(action, data) {
+  // 문자열 본문(text/plain)으로 보내야 브라우저의 사전 확인 요청 없이 구글로 바로 간다.
+  const res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action: action }, data)) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error);
+  return out.result;
+}
+
+call('listCases')
+  .then(list => { let last = ''; try { last = localStorage.getItem('caseNo') || ''; } catch (e) {} fillCases(list, last); })
+  .catch(() => say('대상자 목록을 못 불러왔어요. 인터넷 연결을 확인하고 새로고침해 주세요.', 'err'));
+$('caseNo').onchange = () => { try { localStorage.setItem('caseNo', $('caseNo').value); } catch (e) {} };
+$('newCase').onclick = () => {
+  if (!confirm('처음 상담하는 새 대상자인가요? 새 번호를 만들어요.')) return;
+  $('newCase').disabled = true;
+  call('newCase')
+    .then(r => { fillCases(r.list, r.created);
+      try { localStorage.setItem('caseNo', r.created); } catch (e) {}
+      say('새 대상자 CASE_' + r.created + ' 을 만들었어요. 이제 녹음 버튼만 누르면 돼요.', 'ok'); })
+    .catch(err => say('새 대상자를 못 만들었어요: ' + err.message, 'err'))
+    .finally(() => { $('newCase').disabled = false; });
+};
+
+function caseNo() {
+  const v = $('caseNo').value.trim();
+  if (!v) { say('대상자를 먼저 골라 주세요.', 'err'); return null; }
+  try { localStorage.setItem('caseNo', v); } catch (e) {}
+  return v;
+}
+const pad = n => String(n).padStart(2, '0');
+function elapsed() { return Math.floor((Date.now() - started) / 1000); }
+function showTime() {
+  const s = elapsed();
+  $('timer').textContent = pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
+}
+
+// 처음에는 마이크 권한부터 받는다. 이미 허용된 폰이면 바로 '녹음 시작'.
+let micReady = false;
+function setMic(ready) {
+  micReady = ready;
+  $('rec').className = 'btn-rec' + (ready ? '' : ' mic');
+  $('recLabel').textContent = ready ? '녹음 시작' : '마이크 허용하기';
+  $('hint').textContent = ready ? '버튼을 누르면 녹음이 시작돼요' : '처음 한 번 마이크 사용을 허용해 주세요';
+}
+setMic(false);
+if (navigator.permissions) {
+  navigator.permissions.query({ name: 'microphone' }).then(p => { if (p.state === 'granted') setMic(true); }).catch(() => {});
+}
+async function askMic() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach(t => t.stop());
+    setMic(true);
+    say('마이크가 준비됐어요. 이제 녹음 버튼을 누르면 바로 시작해요.', 'ok');
+  } catch (e) {
+    say('마이크가 막혀 있어요. 주소창 왼쪽 아이콘 → 권한 → 마이크 "허용"으로 바꾼 뒤 새로고침해 주세요.', 'err');
+  }
+}
+
+$('rec').onclick = async () => {
+  if (!micReady) { askMic(); return; }
+  const no = caseNo();
+  if (!no) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // 구글 웹앱은 파일 하나를 약 50MB까지 받는다. 32kbps면 1시간에 약 14MB (말소리 받아쓰기에 충분).
+    recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+    chunks = [];
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      clearInterval(tick);
+      if (wakeLock) wakeLock.release();
+      const s = elapsed();
+      toConfirm(new Blob(chunks, { type: recorder.mimeType }), no, '녹음 길이', Math.floor(s / 60) + '분 ' + (s % 60) + '초');
+    };
+    recorder.start(1000);
+    // 녹음 중 화면이 꺼지면 녹음이 멈출 수 있어서 화면을 켜 둔다.
+    try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    started = Date.now(); showTime(); tick = setInterval(showTime, 500);
+    $('recCase').textContent = 'CASE_' + no + ' 녹음 중';
+    show('recording');
+  } catch (e) {
+    say('마이크를 쓸 수 없어요. 마이크 권한을 허용하거나 아래 "파일 올리기"를 이용하세요.', 'err');
+  }
+};
+$('stop').onclick = () => { if (recorder && recorder.state === 'recording') recorder.stop(); };
+
+// 보내기 전에 대상자 번호를 크게 보여 줘서 엉뚱한 기록에 들어가는 것을 막는다.
+function toConfirm(blob, no, lenLabel, len) {
+  pending = blob; pendingNo = no; pendingLen = len;
+  $('cCase').textContent = 'CASE_' + no;
+  $('cTitle').textContent = 'CASE_' + no + '에 보낼까요?';
+  $('cLenLabel').textContent = lenLabel;
+  $('cLen').textContent = len;
+  $('status').className = 'status';
+  show('confirm');
+}
+$('send').onclick = () => upload();
+$('discard').onclick = () => {
+  if (!confirm('이 녹음을 지울까요? 되돌릴 수 없어요.')) return;
+  pending = null; $('file').value = ''; $('sysFile').value = '';
+  show('ready');
+};
+$('again').onclick = () => { $('status').className = 'status'; show('ready'); };
+// 못 보낸 녹음이 있으면 창을 닫기 전에 경고한다.
+window.addEventListener('beforeunload', e => {
+  if (pending || (recorder && recorder.state === 'recording')) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// capture: 기본 녹음 앱이 바로 열리고, 녹음을 마치면 그 파일이 돌아온다.
+$('sysRec').onclick = () => { if (caseNo()) $('sysFile').click(); };
+$('pick').onclick = () => { if (caseNo()) $('file').click(); };
+$('sysFile').onchange = () => { const f = $('sysFile').files[0], no = caseNo(); if (f && no) toConfirm(f, no, '파일', f.name); };
+$('file').onchange = () => { const f = $('file').files[0], no = caseNo(); if (f && no) toConfirm(f, no, '파일', f.name); };
+
+function upload() {
+  const blob = pending, no = pendingNo;
+  const pin = '';  // shortcut: 비밀번호 끔. 다시 켜려면 비밀번호 칸과 Code.gs의 checkPin을 되살린다.
+  $('sMeta').textContent = 'CASE_' + no + ' · ' + pendingLen;
+  show('sending');
+  const reader = new FileReader();
+  reader.onload = () => {
+    const base64 = reader.result.split(',')[1];
+    call('saveRecording', { caseNo: no, base64: base64, mimeType: blob.type || 'audio/mp4', pin: pin })
+      .then(() => {
+        pending = null; $('file').value = ''; $('sysFile').value = '';
+        $('dMeta').textContent = 'CASE_' + no + ' · ' + pendingLen;
+        show('done');
+      })
+      .catch(err => {
+        show('confirm');
+        say('보내지 못했어요: ' + err.message + ' 녹음은 남아 있으니 "보내기"를 다시 눌러 주세요.', 'err');
+        // 창을 닫으면 녹음이 사라지므로 휴대폰에 저장할 수 있게 한다.
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'CASE_' + no + '_녹음' + (/webm/.test(blob.type) ? '.webm' : '.m4a');
+        a.textContent = ' 휴대폰에 저장하기';
+        a.style.cssText = 'display:block;margin-top:8px;font-weight:700;color:inherit';
+        $('status').appendChild(a);
+      });
+  };
+  reader.readAsDataURL(blob);
+}
+
+// ── PWA 앱 설치(안드로이드 앱 설치 팝업 + 아이폰 홈 화면 추가 안내)
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+let deferredInstall = null;
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const ua = navigator.userAgent || '';
+const isIOS = /iPhone|iPad|iPod/i.test(ua);
+const isAndroid = /Android/i.test(ua);
+const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+
+if (isStandalone) {
+  $('howInstall').hidden = true;
+} else {
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstall = e;
+    $('installMsg').textContent = '휴대폰에 케어플로 앱으로 설치해 보세요.';
+    $('installBtn').textContent = '앱 설치';
+    $('installBtn').hidden = false;
+    $('installBar').hidden = false;
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    $('installBar').hidden = true;
+    $('howInstall').hidden = true;
+    say('케어플로 앱이 설치됐어요! 홈 화면에서 바로 열 수 있어요.', 'ok');
+  });
+  if (isAndroid && isInApp) {
+    $('installMsg').textContent = '카톡 안에서는 앱 설치가 안 돼요. 크롬으로 열어 설치하세요.';
+    $('installBtn').textContent = '크롬으로 열기';
+    $('installBtn').hidden = false;
+    $('installBar').hidden = false;
+  } else if (isIOS) {
+    $('installMsg').textContent = '아이폰: 아래 공유(□↑) → "홈 화면에 추가"를 누르면 앱처럼 설치돼요.';
+    $('installBtn').hidden = true;
+    $('installBar').hidden = false;
+  }
+}
+$('installBtn').onclick = async () => {
+  if (isAndroid && isInApp) {
+    location.href = 'intent://careflow-f8c4f.web.app/#Intent;scheme=https;package=com.android.chrome;end';
+    return;
+  }
+  if (!deferredInstall) {
+    say('브라우저 오른쪽 위 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"를 눌러 주세요.', 'info');
+    return;
+  }
+  deferredInstall.prompt();
+  await deferredInstall.userChoice;
+  deferredInstall = null;
+  $('installBar').hidden = true;
+};
+$('howInstall').onclick = () => {
+  if (deferredInstall) { $('installBtn').click(); return; }
+  if (isAndroid && isInApp) { $('installBtn').click(); return; }
+  if (isIOS) say('사파리 아래 공유 버튼(□↑) → "홈 화면에 추가"를 눌러 주세요.', 'info');
+  else say('크롬(또는 삼성인터넷) 오른쪽 위 메뉴(⋮) → "홈 화면에 추가" → "설치"를 눌러 주세요.', 'info');
+};
+$('installClose').onclick = () => { $('installBar').hidden = true; };
+</script>
+</body>
+</html>
