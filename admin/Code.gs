@@ -5,8 +5,8 @@
 // PC가 드라이브에 만든 초안(CARE_FLOW/Data/CASE_xxx/<원본ID>/draft.json)을 불러와 사례관리자가 고치고 관리자가 승인한다.
 
 const SUPER_ADMIN = 'geenparkai@gmail.com';
-// 과제 데모용 공개 열람 모드(가상 역할극 데이터만 조회 허용, 저장·승인·사용자관리는 Google 로그인 필수).
-// 과제 종료 후 false로 바꾸면 로그인한 등록 사용자만 열람 가능.
+// 과제 데모용 전체 체험 모드(가상 역할극 데이터 조회·수정·저장·승인·초안 불러오기 허용).
+// 개인 이메일·사용자 관리·시트 링크는 로그인한 관리자만 열람 가능. 과제 종료 후 false로 바꾸면 로그인 필수.
 const DEMO_PUBLIC_VIEW = true;
 const FIREBASE_API_KEY = 'AIzaSyD6WotDrhadTY120Xz-Wah0D5baSg59KQs';
 const PRI = ['상', '중', '하'], STEP = ['예정', '진행', '완료', '보류'], STATE = ['AI 초안', '검토중', '승인'];
@@ -191,9 +191,9 @@ function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) throw new Error('요청 내용이 비어 있어요.');
     const req = JSON.parse(e.postData.contents);
-    const isDemoRead = DEMO_PUBLIC_VIEW && !req.idToken && (req.action === 'list' || req.action === 'get');
-    const me = isDemoRead
-      ? { email: 'demo@careflow', name: '과제 데모', role: '관리자', demo: true }
+    const isDemoAllowed = DEMO_PUBLIC_VIEW && !req.idToken && ['list', 'get', 'import', 'save'].includes(req.action);
+    const me = isDemoAllowed
+      ? { email: 'demo@careflow', name: '과제 체험', role: '관리자', demo: true }
       : verifyUser_(req.idToken);
     const actions = {
       list: () => apiList_(me),
@@ -322,9 +322,9 @@ function apiSave_(me, id, rec, needs, plans, approve, expectedMod) {
       throw new Error('다른 담당자가 방금 이 기록을 수정했어요. 새로고침해서 최신 내용을 확인해 주세요.');
     }
     const now = stamp(new Date());
-    const actor = me.name ? me.name + ' (' + me.email + ')' : me.email;
+    const actor = me.demo ? '과제 체험' : (me.name ? me.name + ' (' + me.email + ')' : me.email);
     const vals = head.map(h => EDIT.includes(h) ? clean(rec[h]) : row[h]);
-    if (isAdmin && rec && rec['담당자'] !== undefined) {
+    if (isAdmin && !me.demo && rec && rec['담당자'] !== undefined) {
       vals[head.indexOf('담당자')] = clean(String(rec['담당자'] || '').toLowerCase().trim());
     }
     vals[head.indexOf('상태')] = approve ? '승인' : '검토중';

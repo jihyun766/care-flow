@@ -306,9 +306,9 @@ const isAdmin = () => hasAdmin() && viewMode === 'admin';
 
 async function run(action, payload) {
   const user = auth.currentUser;
-  const isPublicRead = !user && (action === 'list' || action === 'get');
-  if (!user && !isPublicRead) {
-    throw new Error('과제 데모 체험 모드에서는 조회·화면 체험만 가능합니다. 실제 저장·승인은 상단 Google 로그인 후 이용해 주세요.');
+  const isDemoAction = !user && ['list', 'get', 'import', 'save'].includes(action);
+  if (!user && !isDemoAction) {
+    throw new Error('사용자 관리는 상단 Google 로그인 후 이용할 수 있어요.');
   }
   const idToken = user ? await user.getIdToken() : '';
   // 문자열 본문(text/plain)으로 보내야 브라우저 사전 확인 요청 없이 Apps Script로 바로 간다.
@@ -379,7 +379,7 @@ function applyRoleUI() {
     : (me ? (me.name && me.name !== me.email ? me.name + ' (' + me.email + ')' : me.email) : '');
   $('switchModeBtn').hidden = !canSwitch;
   $('switchModeBtn').textContent = admin ? '사례관리자 전환' : '관리자 전환';
-  $('reload').hidden = demo;
+  $('reload').hidden = false;
   $('usersBtn').hidden = demo || !admin;
   $('sheet').hidden = demo || !admin;
   $('ownerFilterWrap').hidden = demo || !admin;
