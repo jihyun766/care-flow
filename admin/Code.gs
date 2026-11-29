@@ -5,6 +5,9 @@
 // PC가 드라이브에 만든 초안(CARE_FLOW/Data/CASE_xxx/<원본ID>/draft.json)을 불러와 사례관리자가 고치고 관리자가 승인한다.
 
 const SUPER_ADMIN = 'geenparkai@gmail.com';
+// 과제 데모용 공개 열람 모드(가상 역할극 데이터만 조회 허용, 저장·승인·사용자관리는 Google 로그인 필수).
+// 과제 종료 후 false로 바꾸면 로그인한 등록 사용자만 열람 가능.
+const DEMO_PUBLIC_VIEW = true;
 const FIREBASE_API_KEY = 'AIzaSyD6WotDrhadTY120Xz-Wah0D5baSg59KQs';
 const PRI = ['상', '중', '하'], STEP = ['예정', '진행', '완료', '보류'], STATE = ['AI 초안', '검토중', '승인'];
 const ROLES = ['관리자', '사례관리자'], ACTIVE = ['사용', '중지'];
@@ -188,7 +191,10 @@ function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) throw new Error('요청 내용이 비어 있어요.');
     const req = JSON.parse(e.postData.contents);
-    const me = verifyUser_(req.idToken);
+    const isDemoRead = DEMO_PUBLIC_VIEW && !req.idToken && (req.action === 'list' || req.action === 'get');
+    const me = isDemoRead
+      ? { email: 'demo@careflow', name: '과제 데모', role: '관리자', demo: true }
+      : verifyUser_(req.idToken);
     const actions = {
       list: () => apiList_(me),
       import: () => apiImport_(me),
@@ -252,20 +258,22 @@ function apiList_(me) {
   const nameByEmail = {};
   users.forEach(u => { nameByEmail[u.email] = u.name || u.email; });
   const isAdmin = me.role === '관리자';
+  const isDemo = !!me.demo;
   const items = read(ss, '상담기록')
     .filter(r => isAdmin || String(r['담당자'] || '').toLowerCase().trim() === me.email)
     .map(r => {
       const owner = String(r['담당자'] || '').toLowerCase().trim();
       return {
         id: r['상담ID'], caseId: r['대상자ID'], when: r['상담일시'], state: r['상태'],
-        owner: owner, ownerName: owner ? (nameByEmail[owner] || owner) : '',
+        owner: isDemo ? '' : owner,
+        ownerName: owner ? (nameByEmail[owner] || (isDemo ? '담당자' : owner)) : '',
         summary: r['주요상담내용'].replace(/^• /, '').split('\n')[0].slice(0, 50),
       };
     }).reverse();
   return {
     me: me,
-    url: isAdmin ? ss.getUrl() : '',
-    users: isAdmin ? users : [],
+    url: (isAdmin && !isDemo) ? ss.getUrl() : '',
+    users: (isAdmin && !isDemo) ? users : [],
     items: items,
   };
 }
@@ -283,6 +291,11 @@ function apiGet_(me, id) {
     throw new Error('본인 담당 기록만 열 수 있어요.');
   }
   delete rec._row;
+  if (me.demo) {
+    rec['담당자'] = '';
+    rec['최종수정자'] = '';
+    rec['승인자'] = '';
+  }
   return {
     rec: rec,
     needs: read(ss, '욕구').filter(r => r['상담ID'] === id)

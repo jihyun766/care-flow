@@ -306,10 +306,14 @@ const isAdmin = () => hasAdmin() && viewMode === 'admin';
 
 async function run(action, payload) {
   const user = auth.currentUser;
-  if (!user) throw new Error('로그인이 필요해요.');
-  const idToken = await user.getIdToken();
+  const isPublicRead = !user && (action === 'list' || action === 'get');
+  if (!user && !isPublicRead) {
+    throw new Error('과제 데모 체험 모드에서는 조회·화면 체험만 가능합니다. 실제 저장·승인은 상단 Google 로그인 후 이용해 주세요.');
+  }
+  const idToken = user ? await user.getIdToken() : '';
   // 문자열 본문(text/plain)으로 보내야 브라우저 사전 확인 요청 없이 Apps Script로 바로 간다.
-  const res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action, idToken }, payload || {})) });
+  const body = Object.assign({ action }, idToken ? { idToken } : {}, payload || {});
+  const res = await fetch(API, { method: 'POST', body: JSON.stringify(body) });
   const text = await res.text();
   let out;
   try { out = JSON.parse(text); } catch (e) { throw new Error('서버 응답을 읽지 못했어요. (HTTP ' + res.status + ')'); }
@@ -365,17 +369,22 @@ const loading = text => el('div', { class: 'empty' }, [el('div', { class: 'spin'
 // ── 목록: 시트에 저장된 기록을 먼저 바로 보여 주고, 드라이브의 새 초안은 뒤에서 확인한다.
 function applyRoleUI() {
   const admin = isAdmin();
+  const demo = !!(me && me.demo);
   const canSwitch = hasAdmin();
   $('topTitle').textContent = admin ? '케어플로 관리' : '케어플로 사례관리';
-  $('rolePill').textContent = admin ? '관리자' : '사례관리자';
+  $('rolePill').textContent = demo ? (admin ? '데모 · 관리자' : '데모 · 사례관리자') : (admin ? '관리자' : '사례관리자');
   $('rolePill').className = 'role-pill ' + (admin ? 'admin' : 'worker');
-  $('userEmail').textContent = me ? (me.name && me.name !== me.email ? me.name + ' (' + me.email + ')' : me.email) : '';
+  $('userEmail').textContent = demo
+    ? '과제 데모 체험 (가상 데이터)'
+    : (me ? (me.name && me.name !== me.email ? me.name + ' (' + me.email + ')' : me.email) : '');
   $('switchModeBtn').hidden = !canSwitch;
   $('switchModeBtn').textContent = admin ? '사례관리자 전환' : '관리자 전환';
-  $('usersBtn').hidden = !admin;
-  $('sheet').hidden = !admin;
-  $('ownerFilterWrap').hidden = !admin;
-  if (admin) {
+  $('reload').hidden = demo;
+  $('usersBtn').hidden = demo || !admin;
+  $('sheet').hidden = demo || !admin;
+  $('ownerFilterWrap').hidden = demo || !admin;
+  $('logoutBtn').textContent = demo ? 'Google 로그인' : '로그아웃';
+  if (admin && !demo) {
     const sel = $('ownerFilter');
     const prev = ownerFilter;
     sel.replaceChildren(
@@ -437,6 +446,8 @@ function drawList() {
       if (ownerFilter === 'NONE') return !i.owner;
       return i.owner === ownerFilter;
     }
+    // 데모 체험 모드에서는 모든 가상 사례를 양쪽 화면에서 모두 볼 수 있게 한다.
+    if (me && me.demo) return true;
     // 관리자가 사례관리자 화면으로 볼 때 본인 담당 + 미배정 사례를 보여 준다(실제 사례관리자는 서버가 본인 사례만 반환).
     if (hasAdmin()) return !i.owner || i.owner === me.email;
     return true;
@@ -908,6 +919,7 @@ getRedirectResult(auth).catch(e => {
 
 $('loginBtn').onclick = () => doLogin(!!auth.currentUser);
 $('logoutBtn').onclick = async () => {
+  if (me && me.demo) { doLogin(false); return; }
   if (dirty && !confirm('저장하지 않은 수정이 있어요. 로그아웃할까요?')) return;
   dirty = false; current = null; items = []; users = []; me = null; viewMode = 'worker'; loadedUid = '';
   await signOut(auth);
@@ -916,8 +928,17 @@ $('reload').onclick = checkNew;
 
 onAuthStateChanged(auth, user => {
   if (!user) {
-    me = null; loadedUid = '';
-    showGate('관리자 또는 등록된 사례관리자 Google 계정으로 로그인해 주세요.', '', 'Google 계정으로 로그인');
+    if (loadedUid !== 'DEMO') {
+      loadedUid = 'DEMO';
+      me = null; viewMode = 'worker';
+      $('gateMsg').textContent = '과제 데모 화면을 불러오는 중…';
+      $('gateSpin').hidden = false;
+      $('loginBtn').hidden = true;
+      $('gateErr').hidden = true;
+      $('list').replaceChildren(loading('불러오는 중…'));
+      $('detail').replaceChildren(el('div', { class: 'empty', textContent: '왼쪽에서 상담 기록을 고르세요.' }));
+      load();
+    }
     return;
   }
   if (loadedUid !== user.uid) {
